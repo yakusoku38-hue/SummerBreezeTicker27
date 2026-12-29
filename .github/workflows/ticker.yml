@@ -1,0 +1,44 @@
+name: Ticket-Ticker
+
+on:
+  schedule:
+    - cron: "3-59/10 * * * *" # alle 10 Minuten
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Nur einen Testalarm senden
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: ticker
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Tickets prüfen
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python ticker.py ${{ inputs.test && '--test' || '' }}
+      - name: Stand speichern
+        run: |
+          git add data
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Ticketstand aktualisiert"
+          git pull -q --rebase
+          git push -q

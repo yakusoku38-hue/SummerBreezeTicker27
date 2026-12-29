@@ -1,0 +1,18 @@
+{
+  "resale": "leer",
+  "tickets": [
+    {
+      "name": "Festivalticket - E-TICKET",
+      "price": "269,97 €",
+      "status": "ausverkauft"
+    }
+  ],
+  "errors": 0,
+  "history": [
+    {
+      "time": "2026-12-29T12:58:19+00:00",
+      "text": "Ticker gestartet: Festivalticket ausverkauft, Ticketbörse leer."
+    }
+  ],
+  "saved": "2026-12-29T12:58:19+00:00"
+}

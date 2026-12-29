@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ticket-Ticker Summer Breeze 2027</title>
+<style>
+:root{--bg:#101513;--panel:#1a211e;--line:#33403a;--ink:#edf2ee;--dim:#a3b0a8;--go:#8ee04e;--warn:#f2b84b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:40px 20px 56px}
+h1{font-size:1rem;font-weight:600;margin:0;color:var(--dim)}
+#lead{font-size:clamp(2.3rem,9vw,4.6rem);line-height:1.02;font-weight:850;letter-spacing:-.03em;margin:14px 0 18px;text-wrap:balance}
+.go #lead{color:var(--go)} .warn #lead{color:var(--warn)}
+#checked{color:var(--dim);margin:0 0 26px}
+.buy{display:inline-block;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;padding:13px 22px;border-radius:6px}
+.go .buy{background:var(--go)}
+a:focus-visible{outline:3px solid var(--go);outline-offset:3px}
+h2{font-size:1.15rem;margin:44px 0 8px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 20px;padding:13px 0;border-top:1px solid var(--line)}
+li span:last-child{color:var(--dim)} li .yes{color:var(--go)!important;font-weight:700}
+time{font-variant-numeric:tabular-nums}
+footer{margin-top:44px;color:var(--dim);font-size:.9rem} footer a{color:inherit}
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>Summer Breeze 2027, Dinkelsbühl, <span id="days"></span></h1>
+  <p id="lead" aria-live="polite">Stand wird geladen</p>
+  <p id="checked"></p>
+  <a class="buy" href="https://www.sbtix.de/catalog/tickets/98430-tickets-summer-breeze-2027-summer-breeze-open-air-dinkelsbuehl-am-18-08-2027">Zur Ticketseite</a>
+  <h2>Tickets</h2><ul id="tickets"></ul>
+  <h2>Verlauf</h2><ul id="history"></ul>
+  <footer>Inoffizieller Fan-Ticker, nicht mit dem Festival verbunden. Verbindlich ist nur die Ticketseite.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = t => new Date(t).toLocaleString("de-DE", {timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "short"});
+const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : null;
+const repo = owner && (location.pathname.split("/")[1] || location.hostname);
+// Direkt aus dem Repository lesen: So muss die Seite nicht nach jeder Prüfung neu gebaut werden.
+const dataUrl = owner ? `https://raw.githubusercontent.com/${owner}/${repo}/HEAD/data/status.json` : "data/status.json";
+
+function row(left, right, yes) {
+  const li = document.createElement("li");
+  for (const t of [left, right]) { const s = document.createElement("span"); s.textContent = t; li.append(s); }
+  if (yes) li.lastChild.className = "yes";
+  return li;
+}
+async function load() {
+  const days = Math.ceil((new Date("2027-08-18T00:00+02:00") - Date.now()) / 864e5);
+  $("days").textContent = days > 1 ? `noch ${days} Tage` : days === 1 ? "morgen geht es los" : "18. bis 21. August";
+  try {
+    const r = await fetch(dataUrl, {cache: "no-store"});
+    if (!r.ok) throw r.status;
+    const s = await r.json();
+    const regular = s.tickets.some(t => t.status === "verfügbar"), resale = s.resale === "verfügbar";
+    const broken = s.errors >= 3, unclear = s.resale === "unklar";
+    $("app").className = broken ? "warn" : regular || resale ? "go" : unclear ? "warn" : "";
+    $("lead").textContent = broken ? "Ticketseite gerade nicht lesbar"
+      : regular ? "Festivaltickets sind verfügbar" : resale ? "Tickets in der Ticketbörse"
+      : unclear ? "Ticketbörse bitte selbst prüfen" : "Gerade keine Tickets";
+    document.title = $("lead").textContent + " | Summer Breeze 2027";
+    $("tickets").replaceChildren(
+      row("Ticketbörse (offizieller Weiterverkauf)", s.resale, resale),
+      ...s.tickets.map(t => row(`${t.name}, ${t.price}`, t.status, t.status === "verfügbar")));
+    $("history").replaceChildren(...s.history.slice(0, 20).map(h => row(h.text, fmt(h.time))));
+    let checked = s.saved;
+    if (owner) try {
+      const a = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/workflows/ticker.yml/runs?status=success&per_page=1`);
+      if (a.ok) checked = (await a.json()).workflow_runs[0]?.updated_at || checked;
+    } catch {}
+    $("checked").textContent = `Zuletzt geprüft: ${fmt(checked)} Uhr`;
+  } catch {
+    $("app").className = "warn";
+    $("lead").textContent = "Stand konnte nicht geladen werden";
+  }
+}
+load(); setInterval(load, 5 * 60e3);
+</script>
+</body>
+</html>
